@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meme Forge ⚒️ (AI + Theme Builder)</title>
+  <style>
+    /* =========================
+       THEME TOKENS (Students edit / add presets)
+       ========================= */
+    :root{
+      --bg:#0b0f17;
+      --card:#121a27;
+      --text:#eaf0ff;
+      --muted:#7f90ad;
+      --accent:#7c5cff;
+      --radius:16px;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --density: 12px; /* spacing: 10-18 looks good */
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+
+    *{ box-sizing:border-box; font-family: var(--font); }
+    body{ margin:0; background:
+      radial-gradient(1200px 600px at 20% 10%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
+      radial-gradient(1000px 500px at 70% 40%, rgba(0,212,255,.12), transparent 60%),
+      var(--bg);
+      color:var(--text);
+    }
+
+    header{ padding:18px 18px 0; max-width:1200px; margin:0 auto; }
+    h1{ margin:0; font-size:20px; display:flex; gap:10px; align-items:center; }
+    h1 span{ color:var(--muted); font-weight:500; font-size:13px; }
+
+    .wrap{ max-width:1200px; margin:0 auto; padding:18px; display:grid; gap:14px;
+           grid-template-columns: 420px 1fr; }
+    @media (max-width: 980px){ .wrap{ grid-template-columns: 1fr; } }
+
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:var(--radius);
+      padding:14px;
+      box-shadow: var(--shadow);
+    }
+    .row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .col{ display:flex; flex-direction:column; gap:10px; }
+    label{ font-size:12px; color:var(--muted); }
+    input[type="text"], input[type="password"], select, input[type="number"], textarea{
+      width:100%; background:rgba(255,255,255,.04); color:var(--text);
+      border:1px solid rgba(255,255,255,.10); border-radius:12px; padding:10px 12px;
+      outline:none;
+    }
+    textarea{ min-height:60px; resize:vertical; }
+
+    input[type="range"]{ width:100%; }
+    .btn{
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      border:1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      color:var(--text);
+      padding:10px 12px; border-radius:12px; cursor:pointer;
+      transition: transform .05s ease, background .2s ease;
+      user-select:none;
+    }
+    .btn:hover{ background: color-mix(in srgb, var(--accent) 26%, transparent); }
+    .btn:active{ transform: translateY(1px); }
+    .btn.secondary{ background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.10); }
+    .btn.danger{ background:rgba(255,70,70,.14); border:1px solid rgba(255,70,70,.25); }
+
+    .pill{
+      font-size:12px; color:var(--muted);
+      background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.08);
+      padding:6px 10px; border-radius:999px;
+    }
+    .divider{ height:1px; background:rgba(255,255,255,.08); margin:10px 0; }
+    .tiny{ font-size:12px; color:var(--muted); line-height:1.35; }
+
+    .canvasWrap{ display:flex; justify-content:center; align-items:center; padding:14px; }
+    canvas{
+      width:min(900px, 100%);
+      height:auto;
+      background:rgba(0,0,0,.2);
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:14px;
+      cursor:grab;
+      touch-action:none;
+    }
+
+    .stickerRow{ display:flex; gap:8px; flex-wrap:wrap; }
+    .sticker{
+      font-size:20px; background:rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.10);
+      padding:8px 10px; border-radius:12px; cursor:pointer;
+    }
+
+    .grid2{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    .muted{ color:var(--muted); }
+
+    /* Layout density mode (students can expand) */
+    .dense .card{ padding:10px; }
+    .dense input[type="text"], .dense input[type="password"], .dense select, .dense input[type="number"], .dense textarea{ padding:8px 10px; }
+    .dense .btn{ padding:8px 10px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>⚒️ Meme Forge <span>AI captions • drag text • theme builder</span></h1>
+</header>
+
+<div class="wrap">
+  <!-- Controls -->
+  <section class="card col" style="gap:var(--density)">
+    <div class="row" style="justify-content:space-between">
+      <div class="pill">Drag layers • Backspace deletes</div>
+      <div class="pill">Reset layout: <b>R</b></div>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="uploadBtn">📷 Upload</button>
+      <input id="fileInput" type="file" accept="image/*" hidden />
+      <button class="btn secondary" id="randomBtn">🎲 Random preset</button>
+      <button class="btn secondary" id="clearBtn">🧼 Clear</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="col">
+      <div>
+        <label>Top text</label>
+        <input id="topText" type="text" placeholder="WHEN YOU SHIP IT ON FRIDAY..." />
+      </div>
+      <div>
+        <label>Bottom text</label>
+        <input id="bottomText" type="text" placeholder="...AND PROD STARTS SMOKING" />
+      </div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label>Font</label>
+          <select id="fontFamily">
+            <option value="Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif">Impact (classic)</option>
+            <option value="Arial Black, Arial, sans-serif">Arial Black</option>
+            <option value="var(--font)">App Font</option>
+            <option value="Comic Sans MS, Comic Sans, cursive">Comic Sans (chaos)</option>
+            <option value="ui-monospace, SFMono-Regular, Menlo, monospace">Monospace</option>
+          </select>
+        </div>
+        <div style="width:120px">
+          <label>Size</label>
+          <input id="fontSize" type="number" min="12" max="160" value="56" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label>Fill color</label>
+          <input id="fillColor" type="text" value="#FFFFFF" />
+        </div>
+        <div style="flex:1">
+          <label>Outline color</label>
+          <input id="strokeColor" type="text" value="#000000" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label>Outline width</label>
+          <input id="strokeWidth" type="range" min="0" max="12" value="6" />
+        </div>
+        <div style="width:140px">
+          <label>Align</label>
+          <select id="align">
+            <option value="center">Center</option>
+            <option value="left">Left</option>
+            <option value="right">Right</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <button class="btn" id="addTextBtn">➕ Add text box</button>
+        <button class="btn danger" id="deleteSelectedBtn">🗑️ Delete selected</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <label>Stickers</label>
+      <div class="stickerRow" id="stickers">
+        <div class="sticker" data-sticker="😂">😂</div>
+        <div class="sticker" data-sticker="🔥">🔥</div>
+        <div class="sticker" data-sticker="💀">💀</div>
+        <div class="sticker" data-sticker="🧠">🧠</div>
+        <div class="sticker" data-sticker="🤖">🤖</div>
+        <div class="sticker" data-sticker="🫡">🫡</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- =========================
+           AI CAPTION PANEL
+           ========================= -->
+      <div class="col">
+        <div class="row" style="justify-content:space-between;">
+          <div class="pill">AI caption helper</div>
+          <div class="pill muted" id="aiStatus">Status: idle</div>
+        </div>
+
+        <div class="grid2">
+          <div>
+            <label>Model</label>
+            <input id="aiModel" type="text" value="gpt-5" />
+          </div>
+          <div>
+            <label>Temperature</label>
+            <input id="aiTemp" type="number" min="0" max="2" step="0.1" value="0.9" />
+          </div>
+        </div>
+
+        <div>
+          <label>Caption style</label>
+          <select id="aiStyle">
+            <option value="classic">Classic meme (uppercase, punchy)</option>
+            <option value="deadpan">Deadpan / dry humor</option>
+            <option value="hype">Hype / energetic</option>
+            <option value="corporate">Corporate / meeting-core</option>
+          </select>
+        </div>
+
+        <div>
+          <label>What’s happening in the image? (students can type a description)</label>
+          <textarea id="aiContext" placeholder="Example: A student staring at their laptop after the code finally works..."></textarea>
+        </div>
+
+        <div class="row">
+          <button class="btn" id="aiGenerateBtn">✨ Generate captions</button>
+          <button class="btn secondary" id="aiAltBtn">📝 Generate alt-text caption</button>
+        </div>
+
+        <div class="tiny">
+          Recommended: run with <b>server.js</b> so the API key stays server-side.
+        </div>
+
+        <details>
+          <summary class="tiny">Advanced (not recommended): paste API key in browser</summary>
+          <div style="margin-top:10px;">
+            <label>OpenAI API Key (stored in localStorage)</label>
+            <input id="aiKey" type="password" placeholder="sk-..." />
+          </div>
+        </details>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- =========================
+           THEME BUILDER (UI CUSTOMIZATION)
+           ========================= -->
+      <div class="col">
+        <div class="row" style="justify-content:space-between;">
+          <div class="pill">Theme Builder</div>
+          <button class="btn secondary" id="themeResetBtn">Reset theme</button>
+        </div>
+
+        <div class="grid2">
+          <div>
+            <label>Accent</label>
+            <input id="tAccent" type="text" value="var(--accent)" placeholder="#7c5cff" />
+          </div>
+          <div>
+            <label>Background</label>
+            <input id="tBg" type="text" value="var(--bg)" placeholder="#0b0f17" />
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div>
+            <label>Card</label>
+            <input id="tCard" type="text" value="var(--card)" placeholder="#121a27" />
+          </div>
+          <div>
+            <label>Radius</label>
+            <input id="tRadius" type="number" min="8" max="28" value="16" />
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div>
+            <label>Density (spacing)</label>
+            <input id="tDensity" type="number" min="10" max="18" value="12" />
+          </div>
+          <div>
+            <label>App font</label>
+            <select id="tFont">
+              <option value="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial">System</option>
+              <option value="ui-monospace, SFMono-Regular, Menlo, monospace">Mono</option>
+              <option value="Georgia, 'Times New Roman', serif">Newspaper</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn secondary" id="presetNeonBtn">Preset: Neon</button>
+          <button class="btn secondary" id="presetPaperBtn">Preset: Newspaper</button>
+        </div>
+
+        <div class="row" style="align-items:center; justify-content:space-between">
+          <div class="pill">Layout</div>
+          <button class="btn secondary" id="densityToggleBtn">Toggle compact</button>
+        </div>
+
+        <div class="tiny">
+          Students: add <b>two more presets</b>, add <b>3 AI styles</b>, and customize meme rules in code.
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row">
+        <button class="btn" id="downloadBtn">⬇️ Download PNG</button>
+        <button class="btn secondary" id="fitBtn">🖼️ Fit image</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Canvas -->
+  <section class="card">
+    <div class="canvasWrap">
+      <canvas id="c" width="900" height="900"></canvas>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  // Controls
+  const fileInput = document.getElementById('fileInput');
+  const uploadBtn = document.getElementById('uploadBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const randomBtn = document.getElementById('randomBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const fitBtn = document.getElementById('fitBtn');
+
+  const topTextEl = document.getElementById('topText');
+  const bottomTextEl = document.getElementById('bottomText');
+  const fontFamilyEl = document.getElementById('fontFamily');
+  const fontSizeEl = document.getElementById('fontSize');
+  const fillColorEl = document.getElementById('fillColor');
+  const strokeColorEl = document.getElementById('strokeColor');
+  const strokeWidthEl = document.getElementById('strokeWidth');
+  const alignEl = document.getElementById('align');
+
+  const addTextBtn = document.getElementById('addTextBtn');
+  const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+  const stickers = document.getElementById('stickers');
+
+  // AI
+  const aiStatus = document.getElementById('aiStatus');
+  const aiModelEl = document.getElementById('aiModel');
+  const aiTempEl = document.getElementById('aiTemp');
+  const aiStyleEl = document.getElementById('aiStyle');
+  const aiContextEl = document.getElementById('aiContext');
+  const aiGenerateBtn = document.getElementById('aiGenerateBtn');
+  const aiAltBtn = document.getElementById('aiAltBtn');
+  const aiKeyEl = document.getElementById('aiKey');
+
+  // Theme
+  const tAccent = document.getElementById('tAccent');
+  const tBg = document.getElementById('tBg');
+  const tCard = document.getElementById('tCard');
+  const tRadius = document.getElementById('tRadius');
+  const tDensity = document.getElementById('tDensity');
+  const tFont = document.getElementById('tFont');
+  const themeResetBtn = document.getElementById('themeResetBtn');
+  const presetNeonBtn = document.getElementById('presetNeonBtn');
+  const presetPaperBtn = document.getElementById('presetPaperBtn');
+  const densityToggleBtn = document.getElementById('densityToggleBtn');
+
+  // State
+  let bgImg = null;
+  let bg = { x: 0, y: 0, w: canvas.width, h: canvas.height };
+  let layers = [];
+  let selectedId = null;
+  let dragging = false;
+  let dragOffset = { x: 0, y: 0 };
+  let needsRender = true;
+
+  const uid = () => Math.random().toString(16).slice(2);
+  const clamp = (n,a,b) => Math.max(a, Math.min(b, n));
+
+  // =========================
+  // STUDENT TODO (AI): Add new styles here
+  // =========================
+  const STYLE_RULES = {
+    classic: "Write in classic meme style. Prefer uppercase. Keep it short and punchy.",
+    deadpan: "Dry, understated humor. No excessive emoji. Still meme-y.",
+    hype: "Energetic hype, a little chaotic, 1 emoji max.",
+    corporate: "Meeting-core corporate humor. Buzzwords allowed. No profanity."
+    // TODO: Students add 3 more styles: coach, genz, storyteller, etc.
+  };
+
+  // Meme behavior switches students can change
+  const MEME_RULES = {
+    autoUppercase: true,
+    maxCharsPerLine: 36,
+    maxLines: 5,
+    // TODO: Students add "noWords" list (blocklist) + replace logic
+  };
+
+  function makeTextLayer(text, x, y) {
+    if (MEME_RULES.autoUppercase) text = (text ?? "").toUpperCase();
+    return {
+      id: uid(),
+      kind: 'text',
+      text,
+      x, y,
+      fontFamily: fontFamilyEl.value,
+      fontSize: clamp(parseInt(fontSizeEl.value || 56,10), 12, 200),
+      fill: fillColorEl.value || "#ffffff",
+      stroke: strokeColorEl.value || "#000000",
+      strokeWidth: parseInt(strokeWidthEl.value || 6, 10),
+      align: alignEl.value,
+    };
+  }
+
+  function makeStickerLayer(sticker, x, y) {
+    return {
+      id: uid(),
+      kind: 'sticker',
+      sticker,
+      x, y,
+      fontFamily: "Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif",
+      fontSize: 72,
+      fill: "#ffffff",
+      stroke: "#000000",
+      strokeWidth: 0,
+      align: "center",
+    };
+  }
+
+  function defaultLayers() {
+    layers = [
+      makeTextLayer(topTextEl.value || "WHEN YOU SHIP IT ON FRIDAY...", canvas.width/2, 80),
+      makeTextLayer(bottomTextEl.value || "...AND PROD STARTS SMOKING", canvas.width/2, canvas.height - 60),
+    ];
+    selectedId = layers[0]?.id ?? null;
+  }
+
+  function setCanvasSquareToImage(img) {
+    const cw = canvas.width, ch = canvas.height;
+    const ir = img.width / img.height;
+    const cr = cw / ch;
+    let w, h;
+    if (ir > cr) { w = cw; h = w / ir; }
+    else { h = ch; w = h * ir; }
+    bg.w = w; bg.h = h;
+    bg.x = (cw - w)/2;
+    bg.y = (ch - h)/2;
+  }
+
+  function drawBackground() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = "rgba(255,255,255,0.03)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.save();
+    ctx.globalAlpha = 0.14;
+    ctx.strokeStyle = "rgba(255,255,255,0.10)";
+    for(let x=0; x<=canvas.width; x+=50){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }
+    for(let y=0; y<=canvas.height; y+=50){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); }
+    ctx.restore();
+
+    if (bgImg) ctx.drawImage(bgImg, bg.x, bg.y, bg.w, bg.h);
+    else {
+      ctx.save();
+      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      ctx.fillRect(120, 200, canvas.width-240, canvas.height-400);
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      ctx.font = "700 22px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText("Drop an image here 👇", canvas.width/2, canvas.height/2 - 10);
+      ctx.font = "500 14px system-ui";
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.fillText("or click Upload", canvas.width/2, canvas.height/2 + 18);
+      ctx.restore();
+    }
+  }
+
+  function wrapText(text, maxChars) {
+    const t = (text ?? "").toString();
+    if (!t.trim()) return [""];
+    const chunks = t.split("\n");
+    const lines = [];
+    for (const chunk of chunks) {
+      const words = chunk.split(/\s+/);
+      let line = "";
+      for (const w of words) {
+        const test = (line ? line + " " : "") + w;
+        if (test.length > maxChars) { if (line) lines.push(line); line = w; }
+        else line = test;
+      }
+      if (line) lines.push(line);
+    }
+    return lines.slice(0, MEME_RULES.maxLines);
+  }
+
+  function measureLayerBounds(layer, lines, lineH) {
+    ctx.save();
+    ctx.font = `900 ${layer.fontSize}px ${layer.fontFamily}`;
+    let maxW = 0;
+    for (const line of lines) maxW = Math.max(maxW, ctx.measureText(line).width);
+    const h = lines.length * lineH;
+
+    let x;
+    if (layer.align === "left") x = layer.x;
+    else if (layer.align === "right") x = layer.x - maxW;
+    else x = layer.x - maxW/2;
+
+    const y = layer.y - h/2;
+    ctx.restore();
+    return { x, y, w: maxW, h };
+  }
+
+  function drawLayer(layer) {
+    ctx.save();
+    ctx.font = `900 ${layer.fontSize}px ${layer.fontFamily}`;
+    ctx.textAlign = layer.align;
+    ctx.textBaseline = "middle";
+
+    const lines = wrapText(layer.kind === "sticker" ? layer.sticker : layer.text, MEME_RULES.maxCharsPerLine);
+    const lineH = layer.fontSize * 1.08;
+    const startY = layer.y - (lines.length-1)*lineH/2;
+    const bounds = measureLayerBounds(layer, lines, lineH);
+
+    if (layer.id === selectedId) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(124,92,255,0.95)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8,6]);
+      ctx.strokeRect(bounds.x-10, bounds.y-10, bounds.w+20, bounds.h+20);
+      ctx.restore();
+    }
+
+    for (let i=0;i<lines.length;i++){
+      const y = startY + i*lineH;
+      if (layer.strokeWidth > 0) {
+        ctx.lineJoin = "round";
+        ctx.miterLimit = 2;
+        ctx.lineWidth = layer.strokeWidth;
+        ctx.strokeStyle = layer.stroke;
+        ctx.strokeText(lines[i], layer.x, y);
+      }
+      ctx.fillStyle = layer.fill;
+      ctx.fillText(lines[i], layer.x, y);
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    if (!needsRender) return;
+    needsRender = false;
+    drawBackground();
+    for (const layer of layers) drawLayer(layer);
+  }
+  const requestRender = () => needsRender = true;
+
+  function hitTest(mx, my) {
+    for (let i = layers.length-1; i>=0; i--) {
+      const layer = layers[i];
+      ctx.save();
+      ctx.font = `900 ${layer.fontSize}px ${layer.fontFamily}`;
+      const lines = wrapText(layer.kind === "sticker" ? layer.sticker : layer.text, MEME_RULES.maxCharsPerLine);
+      const lineH = layer.fontSize * 1.08;
+      const b = measureLayerBounds(layer, lines, lineH);
+      ctx.restore();
+      if (mx >= b.x-12 && mx <= b.x+b.w+12 && my >= b.y-12 && my <= b.y+b.h+12) return layer.id;
+    }
+    return null;
+  }
+
+  function bringToFront(id) {
+    const idx = layers.findIndex(l => l.id === id);
+    if (idx >= 0) layers.push(layers.splice(idx, 1)[0]);
+  }
+
+  function updateSelectedFromControls() {
+    const layer = layers.find(l => l.id === selectedId);
+    if (!layer || layer.kind !== 'text') return;
+    layer.fontFamily = fontFamilyEl.value;
+    layer.fontSize = clamp(parseInt(fontSizeEl.value || 56,10), 12, 200);
+    layer.fill = fillColorEl.value || "#ffffff";
+    layer.stroke = strokeColorEl.value || "#000000";
+    layer.strokeWidth = parseInt(strokeWidthEl.value || 6,10);
+    layer.align = alignEl.value;
+    requestRender();
+  }
+
+  function syncTopBottomToLayers() {
+    const top = layers[0];
+    const bottom = layers[1];
+    if (top?.kind === "text") top.text = MEME_RULES.autoUppercase ? topTextEl.value.toUpperCase() : topTextEl.value;
+    if (bottom?.kind === "text") bottom.text = MEME_RULES.autoUppercase ? bottomTextEl.value.toUpperCase() : bottomTextEl.value;
+    requestRender();
+  }
+
+  function deleteSelected() {
+    if (!selectedId) return;
+    const idx = layers.findIndex(l => l.id === selectedId);
+    if (idx >= 0) layers.splice(idx, 1);
+    selectedId = layers[layers.length-1]?.id ?? null;
+    requestRender();
+  }
+
+  function clearAll() {
+    bgImg = null;
+    bg = { x: 0, y: 0, w: canvas.width, h: canvas.height };
+    topTextEl.value = "";
+    bottomTextEl.value = "";
+    defaultLayers();
+    requestRender();
+  }
+
+  function loadImageFile(file) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      bgImg = img;
+      setCanvasSquareToImage(img);
+      requestRender();
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
+
+  // =========================
+  // AI: Responses API helper
+  // Uses local proxy if available, else direct browser call (not recommended).
+  // =========================
+  function setStatus(s){ aiStatus.textContent = "Status: " + s; }
+
+  async function callOpenAIResponses({ model, temperature, input }) {
+    // try proxy first
+    try {
+      const r = await fetch("/api/caption", {
+        method: "POST",
+        headers: { "Content-Type":"application/json" },
+        body: JSON.stringify({ model, temperature, input })
+      });
+      if (r.ok) return await r.json();
+      const err = await r.json().catch(()=>null);
+      throw new Error(err?.error || "Proxy error");
+    } catch(proxyErr) {
+      // fall back to direct call
+    }
+
+    const key = (aiKeyEl?.value || localStorage.getItem("OPENAI_API_KEY") || "").trim();
+    if (!key) throw new Error("No API key available. Run server.js or paste a key in Advanced.");
+    localStorage.setItem("OPENAI_API_KEY", key);
+
+    const r = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { "Content-Type":"application/json", "Authorization": `Bearer ${key}` },
+      body: JSON.stringify({ model, temperature, input })
+    });
+
+    const data = await r.json();
+    if (!r.ok) throw new Error(data?.error?.message || "OpenAI request failed");
+    return data;
+  }
+
+  function extractTextFromResponses(data) {
+    if (typeof data?.output_text === "string") return data.output_text;
+    const out = data?.output?.[0]?.content?.map(c => c?.text).filter(Boolean).join("\n");
+    return out || "";
+  }
+
+  async function generateCaptions(mode) {
+    const model = aiModelEl.value.trim() || "gpt-5";
+    const temperature = parseFloat(aiTempEl.value || "0.9");
+    const styleKey = aiStyleEl.value;
+    const styleRules = STYLE_RULES[styleKey] || STYLE_RULES.classic;
+
+    const context = aiContextEl.value.trim() || "A funny scene that could be turned into a meme.";
+
+    // =========================
+    // STUDENT TODO (AI): Customize prompt rules below
+    // =========================
+    const instructions = `
+You are a meme caption generator.
+Return JSON ONLY.
+
+Rules:
+- ${styleRules}
+- No hate or harassment. No slurs.
+- Keep it school-appropriate.
+- Make it funny but not mean.
+
+Output schema:
+{
+  "top": "string",
+  "bottom": "string"
+}
+`.trim();
+
+    const input = [{
+      role: "user",
+      content: [{ type: "input_text", text: `${instructions}\n\nScene:\n${context}\n\nMode: ${mode}` }]
+    }];
+
+    setStatus("thinking…");
+    const data = await callOpenAIResponses({ model, temperature, input });
+    const text = extractTextFromResponses(data);
+
+    let parsed;
+    try { parsed = JSON.parse(text); }
+    catch { throw new Error("Model did not return valid JSON. Try lowering temperature or editing prompt."); }
+
+    if (parsed?.top != null) topTextEl.value = parsed.top;
+    if (parsed?.bottom != null) bottomTextEl.value = parsed.bottom;
+    syncTopBottomToLayers();
+    setStatus("done ✅");
+  }
+
+  aiGenerateBtn.addEventListener("click", async () => {
+    try { await generateCaptions("top_bottom"); }
+    catch(e){ setStatus("error ❌"); alert(e.message || String(e)); }
+  });
+
+  aiAltBtn.addEventListener("click", async () => {
+    try {
+      const model = aiModelEl.value.trim() || "gpt-5";
+      const temperature = parseFloat(aiTempEl.value || "0.9");
+      const context = aiContextEl.value.trim() || "A funny scene for a meme.";
+
+      const input = [{
+        role: "user",
+        content: [{ type:"input_text", text: `
+Write ONE funny alt-text caption (1 sentence). School-appropriate.
+Scene: ${context}
+`.trim() }]
+      }];
+
+      setStatus("thinking…");
+      const data = await callOpenAIResponses({ model, temperature, input });
+      const text = extractTextFromResponses(data).trim();
+
+      const layer = makeTextLayer(text, canvas.width/2, canvas.height/2);
+      layers.push(layer);
+      selectedId = layer.id;
+      requestRender();
+      setStatus("done ✅");
+    } catch(e){
+      setStatus("error ❌");
+      alert(e.message || String(e));
+    }
+  });
+
+  // Events: upload, drop, etc.
+  uploadBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => loadImageFile(e.target.files?.[0]));
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f?.type?.startsWith("image/")) loadImageFile(f); });
+
+  topTextEl.addEventListener('input', syncTopBottomToLayers);
+  bottomTextEl.addEventListener('input', syncTopBottomToLayers);
+  [fontFamilyEl, fontSizeEl, fillColorEl, strokeColorEl, strokeWidthEl, alignEl]
+    .forEach(el => el.addEventListener('input', updateSelectedFromControls));
+
+  addTextBtn.addEventListener('click', () => {
+    const layer = makeTextLayer("NEW TEXT", canvas.width/2, canvas.height/2);
+    layers.push(layer);
+    selectedId = layer.id;
+    requestRender();
+  });
+
+  deleteSelectedBtn.addEventListener('click', deleteSelected);
+
+  stickers.addEventListener('click', (e) => {
+    const s = e.target?.dataset?.sticker;
+    if (!s) return;
+    const layer = makeStickerLayer(s, canvas.width/2, canvas.height/2);
+    layers.push(layer);
+    selectedId = layer.id;
+    requestRender();
+  });
+
+  const presets = [
+    ["WHEN THE MODEL WORKS IN DEV", "BUT FAILS IN DEMO 😭"],
+    ["I SAID 'QUICK CHANGE'", "THE TEAM HEARD 'FULL REWRITE'"],
+    ["ME: JUST ONE SMALL FEATURE", "ALSO ME: INVENTS A NEW FRAMEWORK"],
+    ["WHEN PROD IS STABLE", "AND YOU TOUCH ONE THING"],
+  ];
+  randomBtn.addEventListener('click', () => {
+    const [a,b] = presets[Math.floor(Math.random()*presets.length)];
+    topTextEl.value = a; bottomTextEl.value = b;
+    syncTopBottomToLayers();
+  });
+
+  fitBtn.addEventListener('click', () => { if (bgImg) setCanvasSquareToImage(bgImg); requestRender(); });
+  clearBtn.addEventListener('click', clearAll);
+
+  downloadBtn.addEventListener('click', () => {
+    requestRender(); render();
+    const a = document.createElement('a');
+    a.download = 'meme.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+
+  // Drag layers
+  function getPointerPos(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return { x: (ev.clientX - rect.left) * scaleX, y: (ev.clientY - rect.top) * scaleY };
+  }
+
+  canvas.addEventListener('pointerdown', (ev) => {
+    canvas.setPointerCapture(ev.pointerId);
+    const {x,y} = getPointerPos(ev);
+    const hit = hitTest(x,y);
+    if (hit) {
+      selectedId = hit;
+      bringToFront(hit);
+      const layer = layers.find(l => l.id === hit);
+      dragOffset.x = x - layer.x;
+      dragOffset.y = y - layer.y;
+      dragging = true;
+      canvas.style.cursor = "grabbing";
+      requestRender();
+    } else {
+      selectedId = null;
+      requestRender();
+    }
+  });
+
+  canvas.addEventListener('pointermove', (ev) => {
+    if (!dragging || !selectedId) return;
+    const {x,y} = getPointerPos(ev);
+    const layer = layers.find(l => l.id === selectedId);
+    if (!layer) return;
+    layer.x = clamp(x - dragOffset.x, 0, canvas.width);
+    layer.y = clamp(y - dragOffset.y, 0, canvas.height);
+    requestRender();
+  });
+
+  canvas.addEventListener('pointerup', () => { dragging = false; canvas.style.cursor = "grab"; });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === "Backspace") {
+      const tag = document.activeElement?.tagName?.toLowerCase();
+      if (tag !== "input" && tag !== "textarea") { e.preventDefault(); deleteSelected(); }
+    }
+    if (e.key.toLowerCase() === "r") { if (bgImg) setCanvasSquareToImage(bgImg); defaultLayers(); requestRender(); }
+  });
+
+  // =========================
+  // THEME BUILDER LOGIC
+  // =========================
+  const DEFAULT_THEME = {
+    accent: "#7c5cff",
+    bg: "#0b0f17",
+    card: "#121a27",
+    radius: 16,
+    density: 12,
+    font: "ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial"
+  };
+
+  function applyTheme(theme) {
+    const root = document.documentElement.style;
+    root.setProperty("--accent", theme.accent);
+    root.setProperty("--bg", theme.bg);
+    root.setProperty("--card", theme.card);
+    root.setProperty("--radius", theme.radius + "px");
+    root.setProperty("--density", theme.density + "px");
+    root.setProperty("--font", theme.font);
+  }
+
+  function resolveVarOrValue(v, fallbackVar) {
+    if (!v) return getComputedStyle(document.documentElement).getPropertyValue(fallbackVar).trim();
+    if (v.includes("var(")) return getComputedStyle(document.documentElement).getPropertyValue(fallbackVar).trim();
+    return v.trim();
+  }
+
+  function readThemeFromInputs() {
+    return {
+      accent: resolveVarOrValue(tAccent.value, "--accent"),
+      bg: resolveVarOrValue(tBg.value, "--bg"),
+      card: resolveVarOrValue(tCard.value, "--card"),
+      radius: parseInt(tRadius.value || "16", 10),
+      density: parseInt(tDensity.value || "12", 10),
+      font: tFont.value
+    };
+  }
+
+  function saveTheme(theme){ localStorage.setItem("MEME_THEME", JSON.stringify(theme)); }
+  function loadTheme(){
+    try { return JSON.parse(localStorage.getItem("MEME_THEME") || "null"); }
+    catch { return null; }
+  }
+
+  function syncThemeInputs(theme){
+    tAccent.value = theme.accent;
+    tBg.value = theme.bg;
+    tCard.value = theme.card;
+    tRadius.value = theme.radius;
+    tDensity.value = theme.density;
+    tFont.value = theme.font;
+  }
+
+  [tAccent, tBg, tCard, tRadius, tDensity, tFont].forEach(el => {
+    el.addEventListener("input", () => {
+      const theme = readThemeFromInputs();
+      applyTheme(theme);
+      saveTheme(theme);
+    });
+  });
+
+  themeResetBtn.addEventListener("click", () => {
+    applyTheme(DEFAULT_THEME);
+    syncThemeInputs(DEFAULT_THEME);
+    saveTheme(DEFAULT_THEME);
+  });
+
+  presetNeonBtn.addEventListener("click", () => {
+    const neon = { ...DEFAULT_THEME, accent:"#00f5ff", bg:"#05060a", card:"#0b1020", radius:18, density:12 };
+    applyTheme(neon); syncThemeInputs(neon); saveTheme(neon);
+  });
+
+  presetPaperBtn.addEventListener("click", () => {
+    const paper = { ...DEFAULT_THEME, accent:"#111111", bg:"#f4f1ea", card:"#ffffff", radius:14, density:14,
+      font:"Georgia, 'Times New Roman', serif"
+    };
+    applyTheme(paper); syncThemeInputs(paper); saveTheme(paper);
+  });
+
+  // Density toggle (compact vs comfy)
+  function setDensityMode(isDense){
+    document.body.classList.toggle("dense", isDense);
+    localStorage.setItem("DENSE_MODE", isDense ? "1" : "0");
+    densityToggleBtn.textContent = isDense ? "Toggle comfy" : "Toggle compact";
+  }
+  densityToggleBtn.addEventListener("click", () => {
+    const cur = localStorage.getItem("DENSE_MODE") === "1";
+    setDensityMode(!cur);
+  });
+
+  // Init
+  const savedTheme = loadTheme() || DEFAULT_THEME;
+  applyTheme(savedTheme);
+  syncThemeInputs(savedTheme);
+
+  setDensityMode(localStorage.getItem("DENSE_MODE") === "1");
+
+  defaultLayers();
+
+  // Render loop
+  function loop(){ render(); requestAnimationFrame(loop); }
+  loop();
+})();
+</script>
+</body>
+</html>
